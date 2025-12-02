@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User-Agent Client Hints Demo</title>
+</head>
+<body>
+    <h1>User-Agent Client Hints (UA-CH) Demo</h1>
+    
+    <h2>Informazioni Client-Side (JavaScript)</h2>
+    <div id="clientInfo"></div>
+    
+    <h2>Informazioni Server-Side (HTTP Headers)</h2>
+    <button onclick="fetchUACH()">Richiedi UA-CH dal Server</button>
+    <div id="serverInfo"></div>
+    
+    <script>
+        // Display client-side UA-CH information
+        async function displayClientInfo() {
+            const clientDiv = document.getElementById('clientInfo');
+            let html = '<h3>Navigator API:</h3><ul>';
+            
+            html += `<li><strong>userAgent:</strong> ${navigator.userAgent}</li>`;
+            html += `<li><strong>platform:</strong> ${navigator.platform}</li>`;
+            
+            // Check if User-Agent Client Hints API is available
+            if (navigator.userAgentData) {
+                html += '<li><strong>userAgentData disponibile:</strong> Sì</li>';
+                html += `<li><strong>brands:</strong> ${JSON.stringify(navigator.userAgentData.brands)}</li>`;
+                html += `<li><strong>mobile:</strong> ${navigator.userAgentData.mobile}</li>`;
+                html += `<li><strong>platform:</strong> ${navigator.userAgentData.platform}</li>`;
+                
+                // Request high entropy hints
+                try {
+                    const highEntropyValues = await navigator.userAgentData.getHighEntropyValues([
+                        'architecture',
+                        'bitness',
+                        'model',
+                        'platformVersion',
+                        'uaFullVersion',
+                        'fullVersionList',
+                        'wow64'
+                    ]);
+                    
+                    html += '<li><strong>High Entropy Values:</strong><ul>';
+                    for (const [key, value] of Object.entries(highEntropyValues)) {
+                        html += `<li><strong>${key}:</strong> ${JSON.stringify(value)}</li>`;
+                    }
+                    html += '</ul></li>';
+                } catch (error) {
+                    html += `<li><strong>Errore high entropy:</strong> ${error.message}</li>`;
+                }
+            } else {
+                html += '<li><strong>userAgentData:</strong> Non disponibile (browser non supportato)</li>';
+            }
+            
+            html += '</ul>';
+            clientDiv.innerHTML = html;
+        }
+        
+        // Fetch UA-CH from server
+        async function fetchUACH() {
+            const serverDiv = document.getElementById('serverInfo');
+            serverDiv.innerHTML = '<p>Caricamento...</p>';
+            
+            try {
+                // Request with high entropy hints
+                const response = await fetch('/api/ua-ch', {
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                let html = '<h3>Headers ricevuti dal server:</h3><ul>';
+                
+                for (const [key, value] of Object.entries(data)) {
+                    if (key !== 'allHeaders' && value) {
+                        html += `<li><strong>${key}:</strong> ${value}</li>`;
+                    }
+                }
+                
+                html += '</ul><h3>Tutti gli headers:</h3><pre>';
+                html += JSON.stringify(data.allHeaders, null, 2);
+                html += '</pre>';
+                
+                serverDiv.innerHTML = html;
+            } catch (error) {
+                serverDiv.innerHTML = `<p style="color: red;">Errore: ${error.message}</p>`;
+            }
+        }
+        
+        // Initialize on page load
+        displayClientInfo();
+    </script>
+</body>
+</html>
